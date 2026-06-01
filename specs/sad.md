@@ -215,4 +215,6 @@ Project-level architectural decisions are maintained as standalone MADR files un
 
 ## Project Context Baseline Updates
 
-- [Reusable project-level technical context promoted from downstream planning runs]
+- **Custom-code convention**: All custom code lives under `/src` as an Astra child theme plus file-based Code Snippets (not database-only), keeping customization version-controlled and update-safe.
+- **Staging hygiene**: Non-production environments are protected with search-engine noindex plus authentication/IP allowlist; promotions carry code/config only — never WooCommerce order/customer tables.
+- **Edge baseline**: Cloudflare (free plan) provides DNS, TLS, CDN, and basic WAF/DDoS in front of the managed-WordPress origin for all environments.

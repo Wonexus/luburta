@@ -1,0 +1,16 @@
+<?xml version="1.0"?>
+<ruleset name="Luburta">
+	<description>WordPress Coding Standards for Luburta custom code under /src.</description>
+
+	<!-- Scan only the repo's custom code. -->
+	<file>src</file>
+
+	<arg name="extensions" value="php"/>
+	<arg name="colors"/>
+	<arg value="sp"/><!-- show sniff codes and progress -->
+
+	<rule ref="WordPress"/>
+
+	<config name="minimum_supported_wp_version" value="6.0"/>
+	<config name="testVersion" value="8.2-"/>
+</ruleset>

@@ -1,0 +1,34 @@
+# --- Secrets / credentials (NEVER commit) ---
+wp-config.php
+*.env
+.env
+.env.*
+.htpasswd
+*.pem
+*.key
+
+# --- WordPress core (host-managed — not versioned) ---
+/wp-admin/
+/wp-includes/
+/wp-*.php
+/index.php
+/xmlrpc.php
+/license.txt
+/readme.html
+
+# --- WordPress content not owned by this repo ---
+/wp-content/uploads/
+/wp-content/upgrade/
+/wp-content/cache/
+/wp-content/plugins/
+/wp-content/themes/
+# (custom theme + snippets are tracked under /src, not /wp-content)
+
+# --- Dependencies / build ---
+/vendor/
+/node_modules/
+
+# --- OS / editor ---
+.DS_Store
+Thumbs.db
+*.log
