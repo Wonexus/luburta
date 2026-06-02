@@ -2,8 +2,8 @@
 
 Brand-owned print-on-demand store selling Luburta's edgy/political-humor designs on apparel and accessories, fulfilled via Printify. Built configuration-first on managed WordPress + WooCommerce.
 
-- **Domain**: luburta.com
-- **Stack**: WordPress + WooCommerce + Astra (child theme), Printify, Stripe, Cloudflare. See [specs/sad.md](specs/sad.md).
+- **Domain**: luburta.org
+- **Stack**: IONOS Managed WordPress + WooCommerce + Astra (child theme), Printify, Stripe. See [specs/sad.md](specs/sad.md).
 - **Governance**: [project-instructions.md](project-instructions.md)
 
 ## Repository layout
@@ -26,4 +26,4 @@ composer.json, phpcs.xml  # PHPCS + WordPress Coding Standards tooling
 
 ## Provisioning
 
-The platform (host, domain, Cloudflare, WordPress/WooCommerce install) is provisioned per [docs/runbooks/e001-provisioning.md](docs/runbooks/e001-provisioning.md). Those steps require external accounts (registrar, Hostinger, Cloudflare) and are performed by the operator.
+The platform (IONOS Managed WordPress, domain, WordPress/WooCommerce install) is provisioned per [docs/runbooks/e001-provisioning.md](docs/runbooks/e001-provisioning.md). Those steps require an IONOS account and are performed by the operator.

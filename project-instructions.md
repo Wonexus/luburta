@@ -38,8 +38,8 @@ Shipping times, returns limits, and what the buyer is purchasing MUST be stated 
 
 - **Language/Runtime**: PHP 8.2+ on the WordPress 6.x–7.x runtime; custom code limited to child-theme PHP plus JS/CSS and configuration
 - **Frameworks**: WordPress + WooCommerce; official Printify-for-WooCommerce connector; WooCommerce Stripe Gateway (hosted/redirect); Astra child theme; Rank Math (SEO); Wordfence (security); native WooCommerce Tax
-- **Storage**: MySQL/MariaDB (provisioned and managed by the host); media on host filesystem fronted by Cloudflare CDN
-- **Infrastructure**: Hostinger managed WordPress (Cloudways fallback); Cloudflare DNS/TLS/CDN/WAF; daily host backups + UpdraftPlus offsite to Google Drive
+- **Storage**: MySQL/MariaDB (provisioned and managed by the host); media on host filesystem served via IONOS SSL/CDN
+- **Infrastructure**: IONOS Managed WordPress (WooCommerce-capable tier; Hostinger/Cloudways fallback); IONOS-managed DNS/TLS/CDN; Wordfence app-layer WAF; daily host backups + UpdraftPlus offsite to Google Drive
 
 ## Testing & Quality Policy
 
@@ -64,7 +64,7 @@ Shipping times, returns limits, and what the buyer is purchasing MUST be stated 
 ## Security & Compliance
 
 - **PCI**: Maintain PCI-DSS SAQ-A — Stripe MUST run in hosted/redirect mode so no cardholder data touches the site; keep third-party scripts off the checkout page; verify PCI-DSS 4.0.1 obligations (MFA, script integrity, ASV scans) with Stripe and the acquirer.
-- **Hardening**: TOTP 2FA on all admin surfaces; least-privilege roles; login-attempt limiting; layered WAF (Cloudflare + Wordfence).
+- **Hardening**: TOTP 2FA on all admin surfaces; least-privilege roles; login-attempt limiting; layered WAF (IONOS edge + Wordfence).
 - **Secrets**: Stripe and deploy credentials live only in host/WordPress config or pipeline secret stores — never in `/src` or Git.
 - **Content/IP**: Apply the pre-publish content/IP review gate to every design; use original caricature only (no logos, registered slogans, or lifted photos).
 
@@ -77,4 +77,8 @@ Shipping times, returns limits, and what the buyer is purchasing MUST be stated 
 - Any `project-instructions.md` violation is CRITICAL severity.
 - No design is published, and no payment configuration ships, without clearing the Compliance by Design gate (Principle II).
 
-**Version**: 1.0.0 | **Last Amended**: 2026-06-01
+### Changelog
+
+- **1.0.1** (2026-06-01): Technology Stack host/edge updated from Hostinger + Cloudflare to IONOS Managed WordPress with IONOS-native SSL/CDN (per ADR-0006).
+
+**Version**: 1.0.1 | **Last Amended**: 2026-06-01

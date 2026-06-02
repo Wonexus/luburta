@@ -1,10 +1,10 @@
 ---
 adr_id: ADR-0002
-status: accepted
+status: superseded
 date: 2026-06-01
 tags: [hosting, deployment, infrastructure]
 supersedes: []
-superseded_by: ""
+superseded_by: ADR-0006
 related_artifacts: [specs/prd.md, specs/sad.md]
 ---
 
@@ -12,7 +12,7 @@ related_artifacts: [specs/prd.md, specs/sad.md]
 
 ## Status
 
-Accepted.
+Superseded by [ADR-0006](0006-ionos-managed-wordpress-new-domain.md).
 
 ## Context
 

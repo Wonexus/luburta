@@ -17,7 +17,7 @@ A prioritized, dependency-ordered decomposition of the Luburta print-on-demand s
 
 > No dependencies. Blocks every later epic. Must be live before the current hosting plan lapses (~2026-07-01).
 
-- [ ] E001 [P1] [TECHNICAL] {SAD:ADR-0001,ADR-0002,ADR-0005}{DOD:DDR-001} Store platform foundation — managed host prod+staging, Cloudflare DNS/TLS + new domain, WP/WooCommerce/Astra child theme, /src scaffold
+- [ ] E001 [P1] [TECHNICAL] {SAD:ADR-0001,ADR-0005,ADR-0006}{DOD:DDR-001} Store platform foundation — IONOS Managed WordPress prod+staging, IONOS SSL/CDN + luburta.org, WP/WooCommerce/Astra child theme, /src scaffold
 
 ### Wave 2 — Catalog, Trust & Operational Setup
 
@@ -102,21 +102,21 @@ graph LR
 
 ### E001 — Store platform foundation
 - **Category**: TECHNICAL · **Priority**: P1
-- **Source**: {SAD:ADR-0001,ADR-0002,ADR-0005}{DOD:DDR-001}
-- **Scope**: Provision the budget managed WordPress host with production and staging environments, configure Cloudflare DNS/TLS for a newly registered domain, and install WordPress + WooCommerce with an Astra child theme. Establish the `/src` structure (child theme + file-based snippets) as the home for all custom code.
+- **Source**: {SAD:ADR-0001,ADR-0005,ADR-0006}{DOD:DDR-001}
+- **Scope**: Provision an IONOS Managed WordPress plan with production and staging environments, configure IONOS DNS/TLS/CDN for the new domain luburta.org, and install WordPress + WooCommerce with an Astra child theme. Establish the `/src` structure (child theme + file-based snippets) as the home for all custom code.
 - **Actors**: Owner/admin
 - **Key entities**: Site configuration, child theme, staging clone
 - **Depends on**: none
 - **Dependency contracts**: none
 - **Depended on by**: all epics
-- **Produces (shared)**: Running WP+WooCommerce store (prod+staging); Astra child theme + `/src` scaffold; Cloudflare edge
-- **Constraints**: Cheapest-capable managed host (Hostinger; Cloudways fallback); new domain live before the current hosting plan lapses (~2026-07-01); configuration-first, minimal custom code
+- **Produces (shared)**: Running WP+WooCommerce store (prod+staging); Astra child theme + `/src` scaffold; IONOS SSL/CDN edge
+- **Constraints**: IONOS Managed WordPress (WooCommerce-capable tier; Hostinger/Cloudways fallback); luburta.org live on the new IONOS plan before the prior IONOS plan lapses (~2026-07-01); configuration-first, minimal custom code
 - **Acceptance criteria**:
   - [ ] Production and staging environments are live and reachable over HTTPS on the new domain
   - [ ] WordPress + WooCommerce + Astra child theme installed with base store settings (USD, US base location)
   - [ ] `/src` holds the child theme and a file-based snippets location under version control
-  - [ ] Cloudflare fronts DNS/TLS/CDN with the managed WordPress ruleset enabled
-- **Specify input**: Description — "Stand up the managed WordPress + WooCommerce platform with prod/staging, Cloudflare edge, and a new domain, ready for catalog and checkout work." Actors — Owner. Key entities — site config, child theme. Depends on artifacts — specs/sad.md (ADR-0001/0002/0005), specs/dod.md (DDR-001). Constraints — cheapest-capable host, pre-lapse domain cutover, `/src` layout.
+  - [ ] IONOS provides DNS, TLS, and CDN for luburta.org
+- **Specify input**: Description — "Stand up the IONOS Managed WordPress + WooCommerce platform with prod/staging, IONOS SSL/CDN, and the new domain luburta.org, ready for catalog and checkout work." Actors — Owner. Key entities — site config, child theme. Depends on artifacts — specs/sad.md (ADR-0001/0005/0006), specs/dod.md (DDR-001). Constraints — IONOS Managed WordPress, luburta.org live before prior-IONOS lapse, `/src` layout.
 - **Pipeline hints**: skip_clarify
 
 ### E002 — Printify catalog integration
@@ -191,7 +191,7 @@ graph LR
 ### E014 — Monitoring and alerting
 - **Category**: OPERATIONAL · **Priority**: P2 · **Parallel-safe**
 - **Source**: {DOD:DDR-004}
-- **Scope**: Set up UptimeRobot for site and checkout-URL uptime, enable Wordfence/Stripe/WooCommerce email alerts, and wire Cloudflare analytics + Search Console for availability and Core Web Vitals. Email-only routing.
+- **Scope**: Set up UptimeRobot for site and checkout-URL uptime, enable Wordfence/Stripe/WooCommerce email alerts, and wire the IONOS panel analytics + Search Console for availability and Core Web Vitals. Email-only routing.
 - **Actors**: Owner
 - **Depends on**: E001 (checkout-URL monitor added once E004 is live)
 - **Dependency contracts**: needs running site from E001; checkout monitor consumes the checkout URL from E004
@@ -200,7 +200,7 @@ graph LR
 - **Acceptance criteria**:
   - [ ] UptimeRobot monitors the site (and checkout URL once live) with email alerts
   - [ ] Wordfence, Stripe, and WooCommerce email alerts enabled and verified
-  - [ ] Cloudflare analytics + Search Console report availability and CWV
+  - [ ] IONOS panel analytics + Search Console report availability and CWV
 - **Specify input**: Description — "Stand up free uptime/security/payment monitoring with email alerts and CWV reporting." Depends on artifacts — specs/dod.md (DDR-004). Constraints — free tiers, email routing.
 - **Pipeline hints**: skip_clarify, skip_checklist, lightweight
 
@@ -362,7 +362,7 @@ graph LR
 | ADR | Epic(s) |
 |-----|---------|
 | ADR-0001 | E001 |
-| ADR-0002 | E001 |
+| ADR-0006 | E001 | (supersedes ADR-0002) |
 | ADR-0003 | E002, E005 |
 | ADR-0004 | E004 |
 | ADR-0005 | E001 |

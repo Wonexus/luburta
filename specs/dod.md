@@ -4,7 +4,7 @@
 
 ## Deployment Summary and Context
 
-Luburta is a solo-operated WooCommerce store on budget managed WordPress hosting (see `specs/sad.md`). Operations are deliberately lightweight: a single managed-CMS site, no containers or custom infrastructure, run by one non-expert owner on a cheapest-capable budget. The operational priorities are: stay online and able to take payment, deploy changes safely past a fragile fulfillment plugin, recover quickly from data loss, and keep designs within payment/Printify/IP policy. This document covers deployment workflow, environments, observability, reliability, operational security, and ownership; it references architecture decisions (ADR-0001…0005) rather than restating them.
+Luburta is a solo-operated WooCommerce store on IONOS Managed WordPress (see `specs/sad.md`). Operations are deliberately lightweight: a single managed-CMS site, no containers or custom infrastructure, run by one non-expert owner on a cheapest-capable budget. The operational priorities are: stay online and able to take payment, deploy changes safely past a fragile fulfillment plugin, recover quickly from data loss, and keep designs within payment/Printify/IP policy. This document covers deployment workflow, environments, observability, reliability, operational security, and ownership; it references architecture decisions (ADR-0001, ADR-0003…0006) rather than restating them.
 
 ## Environment Strategy
 
@@ -13,13 +13,13 @@ Luburta is a solo-operated WooCommerce store on budget managed WordPress hosting
 | Staging | Validate updates, plugin changes, and `/src` edits before going live | Owner smoke-test of storefront + checkout passes | Copy of prod (host clone); never push order/customer tables back | High |
 | Production | Live storefront and real orders | Owner release approval after staging check | Real orders/customers; authoritative for sales | Baseline |
 
-Local development (e.g., LocalWP) is intentionally not adopted; Hostinger's one-click staging is the single pre-production environment.
+Local development (e.g., LocalWP) is intentionally not adopted; IONOS Managed WordPress one-click staging is the single pre-production environment.
 
 ### Environment Flow
 
 ```mermaid
 flowchart LR
-    Git["Git repo<br>/src (theme + snippets)"] --> Staging["Staging<br>Host one-click clone"]
+    Git["Git repo<br>/src (theme + snippets)"] --> Staging["Staging<br>IONOS one-click clone"]
     Staging -->|"Owner smoke-test"| Prod["Production<br>Live store"]
     Prod -.->|"Daily backup"| Drive["Google Drive<br>offsite"]
 ```
@@ -38,7 +38,7 @@ flowchart LR
 - **Image tagging**: N/A; `/src` is versioned by Git commit SHA.
 - **Vulnerability scanning**: Keep WordPress/WooCommerce/plugins/theme updated; Wordfence malware + file-integrity scanning provides the practical dependency-risk check.
 - **App store distribution**: N/A.
-- **Edge/CDN**: Cloudflare (DNS, TLS, CDN, WAF).
+- **Edge/CDN**: IONOS-managed SSL + CDN (DNS at IONOS); Wordfence application-layer WAF. No Cloudflare.
 
 ## CI/CD Pipeline Design
 
@@ -53,32 +53,32 @@ flowchart LR
 ```
 
 - **Pipeline tooling**: Git for version control; SFTP / host file manager to deploy (DDR-002). Optional simple GitHub Action to push `/src` to staging later.
-- **IaC approach**: None — infrastructure is fully managed by the host; nothing to provision as code.
+- **IaC approach**: None — infrastructure is fully managed by IONOS; nothing to provision as code.
 - **Deployment method**: Manual push (staging-gated). Code/config only — never push WooCommerce order/customer DB tables from staging.
 - **Rollback automation**: Manual — redeploy last-good `/src` from Git or restore from backup.
-- **Zero-downtime strategy**: N/A at this scale; brief change windows during low US traffic. Cloudflare serves cached pages during short blips.
+- **Zero-downtime strategy**: N/A at this scale; brief change windows during low US traffic. IONOS CDN cache serves pages during short blips.
 - **Secrets in pipeline**: SFTP/host credentials in GitHub Actions secrets if automation is added; never committed. Stripe keys live only in `wp-config.php`/WP admin.
 
 ## Infrastructure and Hosting
 
-- **Cloud provider**: Hostinger managed WordPress (Cloud Startup tier); Cloudways documented fallback (ADR-0002).
+- **Cloud provider**: IONOS Managed WordPress (WooCommerce-capable tier); Hostinger/Cloudways documented fallback (ADR-0006).
 - **Compute model**: PaaS-style managed WordPress (shared/cloud hosting) — no VMs, containers, or orchestration to manage.
-- **Networking**: Cloudflare for DNS, TLS certificates, CDN, and edge WAF/DDoS; origin TLS to the host. New domain registered at the host/registrar; cut over before the IONOS plan lapses (~2026-07-01).
+- **Networking**: DNS, TLS certificates, and CDN provided by IONOS for the new domain **luburta.org**; Wordfence application-layer WAF. The new IONOS plan + luburta.org are provisioned before the prior IONOS plan lapses (~2026-07-01); no cross-provider cutover.
 - **Storage infrastructure**: Host-managed MySQL/MariaDB + filesystem uploads; daily host backups plus offsite UpdraftPlus copies to Google Drive.
 - **Cost estimation**: ~$15–$35/mo steady state (host renewal dominant).
-- **Budget constraints**: ~≤$15/mo target at launch; calendar reminder ~30 days before host renewal (the largest cost jump).
+- **Budget constraints**: ~≤$15/mo target at launch; calendar reminder ~30 days before the IONOS renewal (the largest cost jump).
 
 ### Infrastructure Diagram
 
 ```mermaid
 flowchart TB
-    Users["US Shoppers<br>+ Owner (admin)"] --> CF["Cloudflare<br>DNS / TLS / CDN / WAF"]
-    subgraph Host["Managed WordPress Host (Hostinger)"]
+    Users["US Shoppers<br>+ Owner (admin)"] --> Edge["IONOS Edge<br>DNS / TLS / CDN"]
+    subgraph Host["IONOS Managed WordPress"]
         App["WordPress + WooCommerce<br>PHP runtime"]
         DB["MySQL / MariaDB<br>store data"]
         HostBak["Daily host backups"]
     end
-    CF --> App
+    Edge --> App
     App --> DB
     App --> HostBak
     App --> Printify["Printify API"]
@@ -96,9 +96,9 @@ flowchart TB
 
 ### Metrics
 - **Application metrics**: Orders, conversion, and failed-payment counts via WooCommerce + Stripe dashboards.
-- **Infrastructure metrics**: CPU/memory/disk/bandwidth via the host panel; cache/traffic via Cloudflare analytics.
+- **Infrastructure metrics**: CPU/memory/disk/bandwidth and cache/traffic via the IONOS panel.
 - **DORA metrics**: Largely N/A at solo scale (designed for team delivery pipelines). The only useful proxy is an informal change-fail note: "did the last staged update break checkout?"
-- **Tooling**: Host panel + Cloudflare Web Analytics + Google Search Console (Core Web Vitals/SEO) + GA4 (conversion).
+- **Tooling**: IONOS panel + Google Search Console (Core Web Vitals/SEO) + GA4 (conversion).
 
 ### Tracing
 - **Distributed tracing**: N/A — single managed-CMS monolith.
@@ -107,7 +107,7 @@ flowchart TB
 ### Alerting
 - **Alert routing**: Email only (free) — UptimeRobot (site + checkout URL down), Wordfence (security/malware), Stripe (payment failures/disputes), WooCommerce (new/failed orders).
 - **On-call schedule**: Single owner, best-effort; no rotation.
-- **Escalation policy**: On host/infra issues, open a host support ticket; on payment freeze, execute the backup-processor activation runbook (ADR-0004).
+- **Escalation policy**: On host/infra issues, open an IONOS support ticket; on payment freeze, execute the backup-processor activation runbook (ADR-0004).
 
 ### SLI/SLO
 | Service | SLI | SLO Target | Error Budget | Measurement |
@@ -120,7 +120,7 @@ Error budgets are advisory "should I worry?" thresholds — no formal burn-rate 
 
 ## Reliability Engineering
 
-- **Availability target**: 99.5% realistic on budget managed hosting (no redundancy/HA); do not promise four-nines.
+- **Availability target**: 99.5% realistic on managed hosting (no redundancy/HA); do not promise four-nines.
 - **RPO**: ≤ 24 h (daily host + daily UpdraftPlus→Google Drive). Caveat: orders placed between backups can be lost on restore — reconcile against the Stripe dashboard (authoritative for captured payments) after any restore.
 - **RTO**: ≤ 4 h for a full owner-performed restore with runbook in hand.
 
@@ -130,7 +130,7 @@ Error budgets are advisory "should I worry?" thresholds — no formal burn-rate 
 - **DR testing cadence**: Quarterly restore to staging; verify DB integrity, uploads, and `/src` return. Untested backups are not backups.
 
 ### Capacity and Scaling
-- **Scaling approach**: Vertical — upgrade host tier or migrate to Cloudways; Cloudflare caching absorbs read traffic.
+- **Scaling approach**: Vertical — upgrade IONOS tier or migrate to Hostinger/Cloudways; IONOS CDN caching absorbs read traffic.
 - **Scaling triggers**: Sustained slow TTFB, host resource limits, or traffic spikes (e.g., an election-cycle surge).
 - **Load testing**: Light/manual before any anticipated traffic spike; not a routine practice at launch.
 
@@ -142,10 +142,10 @@ Error budgets are advisory "should I worry?" thresholds — no formal burn-rate 
 ### Production Readiness Review
 - Offsite + host backups configured and a test restore completed.
 - UptimeRobot monitors (site + checkout URL) live; Wordfence, Stripe, and WooCommerce email alerts firing.
-- TOTP 2FA enabled on WordPress admin, host, Cloudflare, Stripe, and GitHub.
+- TOTP 2FA enabled on WordPress admin, IONOS, Stripe, and GitHub.
 - Core runbooks written (site down, checkout broken, restore, payment freeze, compromise, compliance gate).
 - Payment backup-processor activation runbook ready (ADR-0004).
-- New domain registered and DNS cut over to the new host before the IONOS lapse.
+- New IONOS plan + luburta.org live before the prior IONOS plan lapses.
 - Pre-publish content/IP compliance gate defined and in use.
 
 ## Security and Compliance in Operations
@@ -156,7 +156,7 @@ Error budgets are advisory "should I worry?" thresholds — no formal burn-rate 
 - **Artifact signing**: N/A.
 
 ### Runtime Security
-- **WAF / DDoS protection**: Cloudflare edge (managed WordPress ruleset, rate limiting) layered with Wordfence at the application layer.
+- **WAF / DDoS protection**: IONOS-provided edge/DDoS protection layered with Wordfence (firewall, rate limiting) at the application layer.
 - **Intrusion detection**: Wordfence file-change and malware scanning with email alerts.
 - **Network policies**: Host-managed; no custom network layer.
 
@@ -173,7 +173,7 @@ Error budgets are advisory "should I worry?" thresholds — no formal burn-rate 
 ## Operational Ownership and Processes
 
 - **Production ownership model**: "You build it, you run it" — single owner-operator.
-- **On-call structure**: Solo, best-effort; alerts to email; host support ticket for infra escalation.
+- **On-call structure**: Solo, best-effort; alerts to email; IONOS support ticket for infra escalation.
 - **Change management**: Staging-gated, self-approved; code/config changes only promoted after a storefront + checkout smoke test.
 - **Release approval**: Manual self-approval in a low-traffic window; always back up immediately before a staged major update.
 - **Documentation expectations**: Runbooks and this DOD live in the Git repo; update the runbook after any incident.
@@ -184,24 +184,24 @@ Error budgets are advisory "should I worry?" thresholds — no formal burn-rate 
 |-------|-------|---------------|
 | Crawl | Safe manual ops | Host + offsite backups with tested restore; UptimeRobot + email alerts; staging-gated deploys; core runbooks written |
 | Walk | Lighter, faster, safer | Scripted/GitHub Actions deploy to staging; quarterly DR drills; CWV/conversion dashboards; more-frequent DB backups if order volume rises |
-| Run | Resilience + cost control | Consider Cloudflare APO/caching tuning, automated Stripe reconciliation, UpdraftPlus incremental backups; FinOps review at each host renewal |
+| Run | Resilience + cost control | Consider IONOS CDN/caching tuning, automated Stripe reconciliation, UpdraftPlus incremental backups; FinOps review at each IONOS renewal |
 
 ## Cost Considerations
 
 - **Estimated monthly cost**: ~$15–$35/mo steady state.
-- **Major cost drivers**: Host renewal (~$26/mo, dominant), domain (~$10–15/yr), optional premium plugins (e.g., UpdraftPlus Premium ~$70/yr), optional Cloudflare APO (~$5/mo). Stripe fees (~2.9% + $0.30/txn) are variable COGS, not fixed.
-- **Cost optimization levers**: Free tiers (Cloudflare, UptimeRobot, Wordfence, GitHub, UpdraftPlus, GA4/Search Console); renewal-aware host choice; Cloudflare caching to stay within host tier.
-- **Cost monitoring**: Calendar reminder ~30 days before host renewal; no cloud-billing alarms needed (Google Drive offsite avoids per-GB backup billing).
+- **Major cost drivers**: IONOS plan renewal (dominant), domain luburta.org (~$10–20/yr), optional premium plugins (e.g., UpdraftPlus Premium ~$70/yr). Stripe fees (~2.9% + $0.30/txn) are variable COGS, not fixed.
+- **Cost optimization levers**: Free tiers (UptimeRobot, Wordfence, GitHub, UpdraftPlus, GA4/Search Console); renewal-aware tier choice; IONOS CDN caching to stay within tier.
+- **Cost monitoring**: Calendar reminder ~30 days before the IONOS renewal; no cloud-billing alarms needed (Google Drive offsite avoids per-GB backup billing).
 
 ## Deployment Decisions
 
 ### DDR-001: Managed WordPress hosting with host one-click staging
 
 - **Status**: Accepted
-- **Context**: Solo non-expert, cheapest-capable, no infrastructure to provision (ADR-0002).
-- **Decision**: Run production + one host-provided staging environment on Hostinger; no local dev, no containers, no IaC.
+- **Context**: Solo non-expert, cheapest-capable, no infrastructure to provision (ADR-0006).
+- **Decision**: Run production + one host-provided staging environment on IONOS Managed WordPress; no local dev, no containers, no IaC.
 - **Rationale**: Lowest operational overhead; staging enables safe testing of the fragile Printify plugin.
-- **Alternatives Considered**: Local + staging (more sync overhead); edit-on-prod (too risky); self-managed infra (rejected in ADR-0002).
+- **Alternatives Considered**: Local + staging (more sync overhead); edit-on-prod (too risky); self-managed infra (rejected in ADR-0006).
 - **Tradeoffs**: Simplicity over flexibility/redundancy.
 - **Consequences**: No HA/failover; recovery is restore-based.
 
@@ -229,7 +229,7 @@ Error budgets are advisory "should I worry?" thresholds — no formal burn-rate 
 
 - **Status**: Accepted
 - **Context**: One-person operation; no budget or need for an APM/on-call stack.
-- **Decision**: UptimeRobot (site + checkout URL) + Cloudflare analytics + Search Console/GA4 + Wordfence + Stripe/WooCommerce emails, all routed to email.
+- **Decision**: UptimeRobot (site + checkout URL) + IONOS panel + Search Console/GA4 + Wordfence + Stripe/WooCommerce emails, all routed to email.
 - **Rationale**: Free, sufficient signal, no tooling to maintain.
 - **Alternatives Considered**: Paid APM/tracing (overkill); SMS/Slack routing (deferred).
 - **Tradeoffs**: Slower awareness than SMS/push if email isn't watched.
@@ -249,7 +249,7 @@ Error budgets are advisory "should I worry?" thresholds — no formal burn-rate 
 
 - **Status**: Accepted
 - **Context**: Card payments + political content + solo operator.
-- **Decision**: TOTP 2FA on all admin surfaces; Cloudflare + Wordfence layered WAF; least-privilege roles; secrets out of Git; keep Stripe in full-redirect mode to preserve PCI SAQ-A; verify PCI-DSS 4.0.1 script-integrity/ASV/MFA obligations with Stripe and the acquirer.
+- **Decision**: TOTP 2FA on all admin surfaces; IONOS-provided edge protection + Wordfence layered WAF; least-privilege roles; secrets out of Git; keep Stripe in full-redirect mode to preserve PCI SAQ-A; verify PCI-DSS 4.0.1 script-integrity/ASV/MFA obligations with Stripe and the acquirer.
 - **Rationale**: Minimizes PCI scope and account-takeover risk with free tooling.
 - **Alternatives Considered**: Embedded Stripe Elements (raises PCI scope to SAQ A-EP); SMS 2FA (SIM-swap risk).
 - **Tradeoffs**: Redirect checkout is slightly less seamless than embedded fields.
@@ -261,7 +261,8 @@ Error budgets are advisory "should I worry?" thresholds — no formal burn-rate 
 
 - Printify-for-WooCommerce plugin fragility (~2.8/5) breaking checkout/publishing on update — highest-likelihood incident; mitigated by DDR-005 staging gate.
 - Order loss between backups, especially on a staging→prod overwrite or restore — mitigated by Stripe reconciliation (DDR-003).
-- Host renewal price shock (~$8 → ~$26/mo) — mitigated by renewal reminder and Cloudways fallback.
+- IONOS renewal price shock — mitigated by renewal reminder; Hostinger/Cloudways fallback.
+- No Cloudflare edge layer — DDoS/WAF leans on IONOS + Wordfence; revisit if attacked.
 - PCI SAQ-A scope creep under PCI-DSS 4.0.1 (script integrity / ASV / MFA) — open verification item.
 - Single operator = single point of failure (illness/vacation raises MTTR).
 
@@ -270,19 +271,19 @@ Error budgets are advisory "should I worry?" thresholds — no formal burn-rate 
 - Low order volume initially → 24h RPO and ~4h RTO are acceptable; revisit as volume grows.
 - The owner can perform a documented restore in ~4h with the runbook in hand.
 - The Stripe dashboard is authoritative for captured payments and is reconciled after any restore.
-- Free tiers (Cloudflare, UptimeRobot, Wordfence, GitHub, UpdraftPlus) remain sufficient and free in 2026.
+- Free tiers (UptimeRobot, Wordfence, GitHub, UpdraftPlus) remain sufficient and free in 2026.
 
 ### Constraints
 
-- No redundancy/HA on budget managed hosting → 99.5–99.9% realistic, not four-nines.
+- No redundancy/HA on managed hosting → 99.5–99.9% realistic, not four-nines.
 - Host staging "push to live" is a full overwrite, not a selective merge.
 - UpdraftPlus Free is schedule-based, not real-time.
 - Stripe must remain in hosted/redirect mode to preserve SAQ-A.
-- Domain DNS must cut over to the new host before the IONOS lapse (~2026-07-01).
+- New IONOS plan + luburta.org provisioned before the prior IONOS plan lapses (~2026-07-01).
 
 ### Open Questions
 
 - Exact PCI-DSS 4.0.1 obligations (script-integrity monitoring, ASV scans, MFA) for a pure Stripe-redirect SAQ-A store — confirm with Stripe and the acquirer.
-- New domain name and registrar (carried from `specs/sad.md`).
+- Which IONOS Managed WordPress tier supports WooCommerce, plugin installs, and SFTP/file access — verify before ordering.
 - Whether to add UpdraftPlus Premium incremental / more-frequent DB backups once order volume rises.
 - Whether to add SMS/push alerting for checkout-down beyond email.

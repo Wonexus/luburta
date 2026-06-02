@@ -4,21 +4,21 @@
 
 ## Summary
 
-**Goal**: Provision the managed WordPress + WooCommerce platform (production + staging) on a new Cloudflare-fronted domain, ready for catalog and checkout work.  
-**Approach**: Configuration-first managed hosting (Hostinger) + Cloudflare edge + Astra child theme; all custom code in `/src` via file-based snippets. See ADR-0001, ADR-0002, ADR-0005.  
-**Key Constraint**: New domain live before the IONOS plan lapses (~2026-07-01); non-expert operator, cheapest-capable, no self-managed VPS.
+**Goal**: Provision the IONOS Managed WordPress + WooCommerce platform (production + staging) on the new domain luburta.org, ready for catalog and checkout work.  
+**Approach**: Configuration-first IONOS Managed WordPress + Astra child theme; IONOS-managed SSL/CDN; all custom code in `/src` via file-based snippets. See ADR-0001, ADR-0005, ADR-0006.  
+**Key Constraint**: luburta.org live on the new IONOS plan before the prior IONOS plan lapses (~2026-07-01); non-expert operator, cheapest-capable, no self-managed VPS.
 
 ## Technical Context
 
 **Language/Version**: PHP 8.2+ (WordPress current supported release, 6.x or later)  
-**Primary Dependencies**: WordPress, WooCommerce, Astra child theme, Code Snippets (file-based); Cloudflare — baseline from `specs/sad.md`  
+**Primary Dependencies**: WordPress, WooCommerce, Astra child theme, Code Snippets (file-based); IONOS SSL/CDN — baseline from `specs/sad.md`  
 **Storage**: MySQL/MariaDB (host-managed; schema not designed here)  
 **Testing**: Staging smoke tests + WP-CLI checks; PHPCS + WordPress Coding Standards  
-**Target Platform**: Linux managed WordPress hosting (Hostinger; Cloudways fallback)  
+**Target Platform**: IONOS Managed WordPress (WooCommerce-capable tier; Hostinger/Cloudways fallback)  
 **Project Type**: web  
 **Project Mode**: greenfield  
 **Performance Goals**: Core Web Vitals "good" at mobile p75 (LCP < 2.5s, INP < 200ms, CLS < 0.1)  
-**Constraints**: cheapest-capable (~≤$15/mo), non-expert, PCI SAQ-A preserved, domain live before 2026-07-01  
+**Constraints**: cheapest-capable (~≤$15/mo), non-expert, PCI SAQ-A preserved, luburta.org on IONOS live before prior-IONOS lapse 2026-07-01  
 **Scale/Scope**: small catalog, low launch volume, single store
 
 ## Instructions Check
@@ -35,7 +35,7 @@
 | VI. Honest Customer Expectations | N/A | Customer-facing copy is E006 scope |
 | Source Layout — ENFORCE_SRC_ROOT | PASS | All custom code under `/src` (TR-008/009) |
 | Security & Compliance (PCI/secrets) | PASS (scoped) | HTTPS (TR-002), secrets gitignored (HINT-003); full hardening in E006 |
-| Technology Stack | PASS | PHP 8.2+, WP/WooCommerce, Hostinger, Cloudflare |
+| Technology Stack | PASS | PHP 8.2+, WP/WooCommerce, IONOS Managed WordPress |
 
 **Gate result**: PASS — no violations; Complexity Tracking not required.
 
@@ -51,16 +51,12 @@ C4Container
     ContainerDb(db, "Store DB", "MySQL", "Settings, content")
     Container(stg, "Staging", "WP clone", "Pre-prod")
   }
-  System_Ext(cf, "Cloudflare", "DNS/TLS/CDN")
-  System_Ext(host, "Hostinger", "Managed host")
-  System_Ext(reg, "Registrar", "New domain")
+  System_Ext(ionos, "IONOS", "Managed WP, SSL/CDN, domain")
   Rel(owner, web, "Manages")
-  Rel(cf, web, "Fronts")
+  Rel(ionos, web, "Hosts + fronts")
+  Rel(ionos, stg, "Hosts")
   Rel(web, woo, "Runs")
   Rel(woo, db, "Reads/writes")
-  Rel(host, web, "Hosts")
-  Rel(host, stg, "Hosts")
-  Rel(reg, cf, "Delegates DNS")
 ```
 
 ## Architecture Decisions
@@ -71,7 +67,7 @@ Feature-local tradeoffs only. Project-wide decisions live in standalone ADRs —
 |----|----------|--------------------|--------|-----------|
 | AD-001 | Custom-code management | functions.php only / must-use plugin / Code Snippets (file-based) | Code Snippets, file-based under `/src` | Version-controlled, update-safe, non-expert-friendly; realizes ADR-0005 |
 | AD-002 | Staging exposure protection | noindex only / HTTP auth only / both | Both (robots noindex + basic auth or IP allowlist) | Satisfies TR-012; blocks indexing and real orders on staging |
-| AD-003 | DNS/TLS/CDN provider | host DNS / third-party / Cloudflare free | Cloudflare free plan | Free TLS/CDN/WAF/DDoS; aligns with ADR-0002 |
+| AD-003 | DNS/TLS/CDN provider | Cloudflare / third-party / IONOS-native | IONOS-managed SSL+CDN | Stays within IONOS (one dashboard); aligns with ADR-0006 |
 
 ## Data Model Summary
 
@@ -79,7 +75,7 @@ N/A — no persistent data. This epic configures WooCommerce's own schema; no ne
 
 ## API Surface Summary
 
-N/A — no API surface. Infrastructure provisioning only; Cloudflare/host/registrar APIs are vendor-managed, not designed here.
+N/A — no API surface. Infrastructure provisioning only; IONOS host/domain/SSL APIs are vendor-managed, not designed here.
 
 ## Testing Strategy
 
@@ -87,13 +83,13 @@ N/A — no API surface. Infrastructure provisioning only; Cloudflare/host/regist
 |------|------|-------|---------------|---------|
 | Static Analysis | PHPCS + WordPress Coding Standards | `/src` child theme + snippets | — | `composer require --dev wp-coding-standards/wpcs phpcsstandards/phpcsutils` |
 | Unit | N/A — config-first, negligible custom logic | — | — | — |
-| Integration | Staging smoke tests + WP-CLI | Env reachability, WooCommerce admin, theme active, snippet load | External host/Cloudflare | Manual checklist; `wp` CLI (host-provided) |
+| Integration | Staging smoke tests + WP-CLI | Env reachability, WooCommerce admin, theme active, snippet load | External IONOS host | Manual checklist; `wp` CLI (host-provided) |
 | Security | PHPCS WP-Security ruleset + manual TLS/secrets/staging review; Wordfence scan | HTTPS, secrets gitignored, staging noindex/auth | — | Wordfence (WP plugin); PHPCS configured above |
 | Coverage | N/A — no coverage target (config-first) | — | — | — |
 
 ## Error Handling Strategy
 
-N/A — infrastructure provisioning epic with no application error surface. Host/Cloudflare/registrar failures are handled operationally (see Risk Mitigation); checkout/error UX is delivered in E004.
+N/A — infrastructure provisioning epic with no application error surface. IONOS host/domain/SSL failures are handled operationally (see Risk Mitigation); checkout/error UX is delivered in E004.
 
 ## Integration Points
 
@@ -103,25 +99,25 @@ N/A — infrastructure provisioning epic with no application error surface. Host
 | IP-002 | E004 Checkout | WooCommerce + US base settings available | WooCommerce settings |
 | IP-003 | E012 Deploy workflow | `/src` + staging environment produced | Git + SFTP |
 | IP-004 | E013/E014 Backups/Monitoring | Running host and site | Host + plugins |
-| IP-005 | Cloudflare + registrar | DNS/TLS/CDN config; domain delegation | Cloudflare dashboard/API |
-| IP-006 | Hostinger host | Provision compute/storage/staging | Host control panel |
+| IP-005 | IONOS | DNS/TLS/CDN + domain (luburta.org) | IONOS dashboard |
+| IP-006 | IONOS Managed WordPress | Provision plan + staging | IONOS dashboard |
 
 ## Risk Mitigation
 
 | Risk (from spec) | Likelihood | Impact | Mitigation | Owner |
 |-------------------|------------|--------|------------|-------|
-| Hosting renewal price escalation | H | M | Model TCO on renewal; keep Cloudways fallback; calendar reminder 30d pre-renewal | Owner/Infra |
-| Domain/DNS cutover timing | M | H | Register domain + set Cloudflare DNS early; lower TTL during cutover; verify resolution well before 2026-07-01 | Owner/Infra |
+| Hosting renewal price escalation | H | M | Model IONOS TCO on renewal; Hostinger/Cloudways fallback; calendar reminder 30d pre-renewal | Owner/Infra |
+| Domain/DNS setup timing | M | H | Register luburta.org + set IONOS DNS/SSL early; verify resolution well before 2026-07-01 | Owner/Infra |
 | Staging overwrite discipline | M | H | Code/config-only promotion; never push DB/order tables; staging behind auth + noindex (AD-002); full process in E012 | Owner/Infra |
 
 ## Requirement Coverage Map
 
 | Req ID | Component(s) | File Path(s) | Notes |
 |--------|--------------|--------------|-------|
-| TR-001 | Managed host (prod+staging) | host control panel (config) | Provision Hostinger; enable staging |
-| TR-002 | Cloudflare + host SSL | Cloudflare/host config | HTTPS on both environments |
-| TR-003 | Cloudflare edge | Cloudflare config | Managed WordPress ruleset enabled |
-| TR-004 | Registrar + Cloudflare DNS | registrar/Cloudflare config | Register + resolve before 2026-07-01 |
+| TR-001 | IONOS Managed WordPress (prod+staging) | IONOS dashboard (config) | Order plan; enable staging |
+| TR-002 | IONOS-managed SSL | IONOS config | HTTPS on both environments |
+| TR-003 | IONOS edge (DNS/TLS/CDN) | IONOS config | IONOS SSL + CDN enabled |
+| TR-004 | IONOS domain + DNS | IONOS config | Register luburta.org + resolve before 2026-07-01 |
 | TR-005 | WordPress + WooCommerce | host/WordPress install | Install core + WooCommerce both envs |
 | TR-006 | WooCommerce settings | WooCommerce config | USD currency, US base location |
 | TR-007 | Astra child theme | `/src/themes/luburta-child/` | Install + activate child theme |
@@ -156,7 +152,7 @@ WordPress core, plugins, and uploads are host-managed and NOT version-controlled
 
 ## Implementation Hints
 
-- **[HINT-001]** Order: Register the domain and set Cloudflare DNS first — propagation must complete before the IONOS lapse (~2026-07-01).
+- **[HINT-001]** Order: Register luburta.org and set IONOS DNS/SSL first — must resolve before the prior IONOS plan lapses (~2026-07-01).
 - **[HINT-002]** Order: Provision the host and set PHP 8.2+ before installing WooCommerce to avoid version-mismatch breakage.
 - **[HINT-003]** Constraint: Add `wp-config.php`, secrets, WP core, and uploads to `.gitignore` — only `/src` is versioned; no secrets in Git.
 - **[HINT-004]** Gotcha: Enable Code Snippets "file-based" mode so snippets live in `/src`; DB-only snippets are not version-controlled (AD-001).
